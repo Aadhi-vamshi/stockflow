@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-ssr
+.vite
+coverage
+test-results
+playwright-report
+blob-report
+.playwright
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+.git
+.vscode
+.idea
