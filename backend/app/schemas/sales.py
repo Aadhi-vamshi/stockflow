@@ -151,6 +151,13 @@ class PickRequest(BaseModel):
     items: list[PickItem] = Field(min_length=1)
     complete: bool = False
 
+    @model_validator(mode="after")
+    def _no_duplicate_order_items(self) -> "PickRequest":
+        ids = [item.order_item_id for item in self.items]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Each order item may appear only once per pick request")
+        return self
+
 
 class ShipRequest(BaseModel):
     carrier: str = Field(min_length=2, max_length=80)

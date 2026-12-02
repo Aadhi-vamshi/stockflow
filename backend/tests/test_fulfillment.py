@@ -130,3 +130,20 @@ def test_pick_quantity_cannot_exceed_ordered(client, admin_headers, base):
         json={"items": [{"order_item_id": order["items"][0]["id"], "picked_quantity": 5}]},
     )
     assert response.status_code == 422
+
+
+def test_pick_request_rejects_duplicate_order_item_ids():
+    from pydantic import ValidationError
+
+    from app.schemas.sales import PickRequest
+
+    try:
+        PickRequest(
+            items=[
+                {"order_item_id": 1, "picked_quantity": 2},
+                {"order_item_id": 1, "picked_quantity": 4},
+            ]
+        )
+    except ValidationError:
+        return
+    raise AssertionError("Duplicate order item IDs should be rejected")

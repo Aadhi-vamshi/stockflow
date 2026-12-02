@@ -2,8 +2,10 @@
 
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_JWT_SECRET = "dev-only-change-me-4f8c1d9b2a6e7c3f5a8d0e1b4c7f9a2d"
 
 
 class Settings(BaseSettings):
@@ -18,10 +20,11 @@ class Settings(BaseSettings):
     environment: str = "development"
     debug: bool = False
     log_level: str = "info"
+    log_format: str = "text"
 
     database_url: str = "postgresql+psycopg://stockflow:stockflow@localhost:55432/stockflow"
 
-    jwt_secret: str = "dev-only-change-me-4f8c1d9b2a6e7c3f5a8d0e1b4c7f9a2d"
+    jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 720
 
@@ -41,6 +44,24 @@ class Settings(BaseSettings):
         if value.startswith("postgresql://"):
             return value.replace("postgresql://", "postgresql+psycopg://", 1)
         return value
+
+    @field_validator("log_format")
+    @classmethod
+    def _normalise_log_format(cls, value: str) -> str:
+        normalised = value.strip().lower()
+        if normalised not in {"text", "json"}:
+            raise ValueError("LOG_FORMAT must be 'text' or 'json'")
+        return normalised
+
+    @model_validator(mode="after")
+    def _enforce_production_safety(self) -> "Settings":
+        if self.is_production and (
+            self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32
+        ):
+            raise ValueError(
+                "JWT_SECRET must be a unique value of at least 32 characters in production"
+            )
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:
