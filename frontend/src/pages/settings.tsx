@@ -340,8 +340,8 @@ function TeamTab() {
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {[
           { label: 'Team members', value: users.data?.total ?? 0, icon: Users },
-          { label: 'Active accounts', value: active, icon: ShieldCheck },
-          { label: 'Administrators', value: admins, icon: Shield },
+          { label: 'Active accounts (page)', value: active, icon: ShieldCheck },
+          { label: 'Administrators (page)', value: admins, icon: Shield },
           { label: 'Roles', value: roles.data?.length ?? 0, icon: KeyRound },
         ].map((stat) => (
           <div
@@ -797,44 +797,46 @@ function SystemTab() {
           )}
         </SectionCard>
 
-        <SectionCard title="Demo accounts" description="Seeded users for exploring each role.">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    Role
-                  </th>
-                  <th className="py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    Email
-                  </th>
-                  <th className="py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    Password
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ['Administrator', 'admin@stockflow.dev', 'Admin@12345'],
-                  ['Inventory Manager', 'inventory@stockflow.dev', 'Demo@12345'],
-                  ['Warehouse Staff', 'warehouse@stockflow.dev', 'Demo@12345'],
-                  ['Order Manager', 'orders@stockflow.dev', 'Demo@12345'],
-                  ['Procurement Manager', 'procurement@stockflow.dev', 'Demo@12345'],
-                ].map(([role, email, password]) => (
-                  <tr key={email} className="border-b border-slate-100 last:border-0">
-                    <td className="py-2 font-medium text-slate-700">{role}</td>
-                    <td className="py-2 font-mono text-[10.5px] text-slate-600">{email}</td>
-                    <td className="py-2 font-mono text-[10.5px] text-slate-400">{password}</td>
+        {info.data?.demo_data_enabled && (
+          <SectionCard title="Demo accounts" description="Seeded users for exploring each role.">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    <th className="py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Role
+                    </th>
+                    <th className="py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Email
+                    </th>
+                    <th className="py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Password
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-[10px] leading-relaxed text-slate-400">
-            Demo credentials are created by the seed script and are intended for portfolio review
-            only.
-          </p>
-        </SectionCard>
+                </thead>
+                <tbody>
+                  {[
+                    ['Administrator', 'admin@stockflow.dev', 'Admin@12345'],
+                    ['Inventory Manager', 'inventory@stockflow.dev', 'Demo@12345'],
+                    ['Warehouse Staff', 'warehouse@stockflow.dev', 'Demo@12345'],
+                    ['Order Manager', 'orders@stockflow.dev', 'Demo@12345'],
+                    ['Procurement Manager', 'procurement@stockflow.dev', 'Demo@12345'],
+                  ].map(([role, email, password]) => (
+                    <tr key={email} className="border-b border-slate-100 last:border-0">
+                      <td className="py-2 font-medium text-slate-700">{role}</td>
+                      <td className="py-2 font-mono text-[10.5px] text-slate-600">{email}</td>
+                      <td className="py-2 font-mono text-[10.5px] text-slate-400">{password}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-[10px] leading-relaxed text-slate-400">
+              Demo credentials are created by the seed script and are intended for portfolio review
+              only.
+            </p>
+          </SectionCard>
+        )}
       </div>
 
       <div className="space-y-4">

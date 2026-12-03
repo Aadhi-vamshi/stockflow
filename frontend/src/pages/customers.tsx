@@ -115,12 +115,12 @@ export function CustomersPage() {
         {[
           { label: 'Customers', value: customers.data?.total ?? 0, icon: Users },
           {
-            label: 'Repeat buyers',
+            label: 'Repeat buyers (page)',
             value: customers.data?.items.filter((customer) => customer.order_count > 1).length ?? 0,
             icon: UserRound,
           },
           {
-            label: 'With open activity',
+            label: 'Have ordered (page)',
             value: customers.data?.items.filter((customer) => customer.order_count > 0).length ?? 0,
             icon: Building2,
           },

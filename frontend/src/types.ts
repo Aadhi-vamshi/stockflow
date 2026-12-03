@@ -525,6 +525,12 @@ export interface SystemInfo {
   docs_url: string
 }
 
+export interface PublicInfo {
+  name: string
+  version: string
+  demo_data_enabled: boolean
+}
+
 export interface TokenResponse {
   access_token: string
   token_type: string

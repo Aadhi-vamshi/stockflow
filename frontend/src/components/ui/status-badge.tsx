@@ -36,8 +36,17 @@ export function PoStatusBadge({ status }: { status: PurchaseOrderStatus | string
   )
 }
 
-export function StockLevelBadge({ available, minimum }: { available: number; minimum: number }) {
-  if (minimum > 0 && available <= minimum) {
+export function StockLevelBadge({
+  available,
+  minimum,
+  lowStock,
+}: {
+  available: number
+  minimum: number
+  lowStock?: boolean
+}) {
+  const isLow = lowStock ?? (minimum > 0 && available <= minimum)
+  if (isLow) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
         <span className="size-1.5 rounded-full bg-amber-500" />

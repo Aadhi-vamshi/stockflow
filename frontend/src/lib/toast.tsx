@@ -51,7 +51,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               toast.kind === 'error' && 'border-red-200',
               toast.kind === 'info' && 'border-slate-200',
             )}
-            role="status"
+            role={toast.kind === 'error' ? 'alert' : 'status'}
           >
             <div className="flex items-start gap-3">
               {toast.kind === 'success' && (

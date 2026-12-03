@@ -27,6 +27,7 @@ from app.db.base import Base  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.customer import Customer  # noqa: E402
+from app.models.login_rate_limit import LoginRateLimit  # noqa: E402,F401
 from app.models.product import Category, Product  # noqa: E402
 from app.models.supplier import Supplier  # noqa: E402
 from app.models.user import Role, User  # noqa: E402

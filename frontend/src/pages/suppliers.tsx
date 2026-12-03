@@ -117,12 +117,12 @@ export function SuppliersPage() {
         {[
           { label: 'Suppliers', value: suppliers.data?.total ?? 0, icon: Factory },
           {
-            label: 'Active vendors',
+            label: 'Active vendors (page)',
             value: suppliers.data?.items.filter((supplier) => supplier.is_active).length ?? 0,
             icon: Truck,
           },
           {
-            label: 'Purchase orders',
+            label: 'Purchase orders (page)',
             value:
               suppliers.data?.items.reduce(
                 (sum, supplier) => sum + supplier.purchase_order_count,

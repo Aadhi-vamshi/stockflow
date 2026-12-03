@@ -16,6 +16,7 @@ import type {
   Page,
   Product,
   ProductDetail,
+  PublicInfo,
   PurchaseHistoryRow,
   PurchaseOrder,
   Role,
@@ -225,6 +226,15 @@ export function useSystemInfo() {
     queryKey: ['system-info'],
     queryFn: () => api.get<SystemInfo>('/system/info'),
     staleTime: 300_000,
+  })
+}
+
+export function usePublicInfo() {
+  return useQuery({
+    queryKey: ['system-public'],
+    queryFn: () => api.get<PublicInfo>('/system/public'),
+    staleTime: 300_000,
+    retry: false,
   })
 }
 

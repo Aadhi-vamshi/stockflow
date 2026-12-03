@@ -98,6 +98,32 @@ def test_csv_exports(client, admin_headers, base):
     assert low.status_code == 200
 
 
+def test_purchase_history_export_honours_status_filter(client, admin_headers, base):
+    payload = {
+        "supplier_id": base.supplier.id,
+        "warehouse_id": base.warehouse.id,
+        "order_date": date.today().isoformat(),
+        "expected_date": date.today().isoformat(),
+        "items": [
+            {"product_id": base.product.id, "quantity_ordered": 5, "unit_cost": 90},
+        ],
+    }
+    created = client.post("/api/purchase-orders", headers=admin_headers, json=payload)
+    assert created.status_code == 201, created.text
+
+    draft = client.get(
+        "/api/reports/export/purchase-history.csv?status=draft", headers=admin_headers
+    )
+    assert draft.status_code == 200
+    assert len(draft.text.strip().splitlines()) == 2
+
+    received = client.get(
+        "/api/reports/export/purchase-history.csv?status=received", headers=admin_headers
+    )
+    assert received.status_code == 200
+    assert len(received.text.strip().splitlines()) == 1
+
+
 def test_invalid_report_date_range(client, admin_headers):
     response = client.get(
         "/api/reports/order-volume?start=2026-01-10&end=2026-01-01", headers=admin_headers

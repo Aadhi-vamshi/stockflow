@@ -204,10 +204,9 @@ export function AppShell() {
         <div className="mx-3 mt-3 flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
           <Building2 className="size-3.5 shrink-0 text-slate-500" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-medium text-slate-300">Northstar Electronics</p>
-            <p className="text-[9.5px] text-slate-500">India · 2 warehouses</p>
+            <p className="truncate text-[11px] font-medium text-slate-300">StockFlow Workspace</p>
+            <p className="text-[9.5px] text-slate-500">Inventory &amp; fulfillment</p>
           </div>
-          <ChevronDown className="size-3 text-slate-600" />
         </div>
 
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
@@ -250,16 +249,16 @@ export function AppShell() {
         <div className="border-t border-white/[0.06] p-3">
           <div className="rounded-lg bg-white/[0.03] p-3">
             <div className="flex items-center justify-between">
-              <p className="text-[10.5px] font-semibold text-slate-300">Demo workspace</p>
+              <p className="text-[10.5px] font-semibold text-slate-300">Workspace</p>
               <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-400">
                 Live
               </span>
             </div>
             <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
-              Seeded with 16 SKUs, live orders and a complete movement ledger.
+              Inventory, orders and fulfillment in one place.
             </p>
           </div>
-          <p className="mt-2.5 px-1 text-[9.5px] text-slate-600">StockFlow v1.0.0 · Postgres</p>
+          <p className="mt-2.5 px-1 text-[9.5px] text-slate-600">StockFlow v1.0.0 · PostgreSQL</p>
         </div>
       </aside>
 
@@ -290,15 +289,14 @@ export function AppShell() {
               <span className="hidden sm:inline">Search workspace</span>
               <span className="kbd hidden sm:inline-flex">⌘K</span>
             </button>
-            <button
-              type="button"
+            <Link
+              to="/activity"
               className="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
-              aria-label="Notifications"
-              title="Notifications"
+              aria-label="Activity log"
+              title="Activity log"
             >
               <Bell className="size-4" />
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand-500 ring-2 ring-white" />
-            </button>
+            </Link>
             <div className="mx-1 h-5 w-px bg-slate-200" />
             <div className="relative">
               <button

@@ -110,6 +110,7 @@ export function Th({
 }) {
   return (
     <th
+      scope="col"
       className={clsx(
         'border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500',
         align === 'right' && 'text-right',

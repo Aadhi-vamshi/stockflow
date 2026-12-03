@@ -14,9 +14,10 @@ import {
   TrendingUp,
   Truck,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { usePublicInfo } from '@/lib/queries'
 
 const DEMO_ACCOUNTS = [
   { label: 'Administrator', email: 'admin@stockflow.dev', password: 'Admin@12345' },
@@ -25,15 +26,32 @@ const DEMO_ACCOUNTS = [
   { label: 'Procurement', email: 'procurement@stockflow.dev', password: 'Demo@12345' },
 ]
 
+const SAFE_REDIRECT = /^\/(?![/\\])/
+
+function safeRedirect(value: string | undefined): string {
+  return value && SAFE_REDIRECT.test(value) ? value : '/'
+}
+
 export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as { redirect?: string }
-  const [email, setEmail] = useState('admin@stockflow.dev')
-  const [password, setPassword] = useState('Admin@12345')
+  const publicInfo = usePublicInfo()
+  const demoEnabled = publicInfo.data?.demo_data_enabled ?? false
+  const prefilled = useRef(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (demoEnabled && !prefilled.current) {
+      prefilled.current = true
+      setEmail(DEMO_ACCOUNTS[0].email)
+      setPassword(DEMO_ACCOUNTS[0].password)
+    }
+  }, [demoEnabled])
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -41,7 +59,7 @@ export function LoginPage() {
     setLoading(true)
     try {
       await login(email.trim(), password)
-      const target = search.redirect?.startsWith('/') ? search.redirect : '/'
+      const target = safeRedirect(search.redirect)
       await navigate({ to: target })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Unable to sign in. Please try again.')
@@ -248,42 +266,44 @@ export function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-7">
-            <div className="flex items-center gap-3">
-              <div className="h-px flex-1 bg-slate-200" />
-              <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                Demo accounts
-              </span>
-              <div className="h-px flex-1 bg-slate-200" />
+          {demoEnabled && (
+            <div className="mt-7">
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                  Demo accounts
+                </span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(account.email)
+                      setPassword(account.password)
+                      setError(null)
+                    }}
+                    className={clsx(
+                      'rounded-lg border px-2.5 py-2 text-left transition',
+                      email === account.email
+                        ? 'border-brand-200 bg-brand-50/70'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
+                    )}
+                  >
+                    <p className="text-[11px] font-semibold text-slate-800">{account.label}</p>
+                    <p className="mt-0.5 truncate text-[9.5px] text-slate-500">{account.email}</p>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-center text-[10px] leading-relaxed text-slate-400">
+                Demo password:{' '}
+                <span className="font-mono font-medium text-slate-500">Admin@12345</span> /{' '}
+                <span className="font-mono font-medium text-slate-500">Demo@12345</span>
+              </p>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((account) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(account.email)
-                    setPassword(account.password)
-                    setError(null)
-                  }}
-                  className={clsx(
-                    'rounded-lg border px-2.5 py-2 text-left transition',
-                    email === account.email
-                      ? 'border-brand-200 bg-brand-50/70'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
-                  )}
-                >
-                  <p className="text-[11px] font-semibold text-slate-800">{account.label}</p>
-                  <p className="mt-0.5 truncate text-[9.5px] text-slate-500">{account.email}</p>
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 text-center text-[10px] leading-relaxed text-slate-400">
-              Demo password:{' '}
-              <span className="font-mono font-medium text-slate-500">Admin@12345</span> /{' '}
-              <span className="font-mono font-medium text-slate-500">Demo@12345</span>
-            </p>
-          </div>
+          )}
 
           <p className="mt-8 text-center text-[10.5px] text-slate-400">
             StockFlow v1.0 · Fictional demo data for portfolio use

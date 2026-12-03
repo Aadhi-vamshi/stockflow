@@ -179,6 +179,16 @@ def health() -> JSONResponse:
     return readiness()
 
 
+@app.get("/api/system/public", tags=["System"])
+def public_config() -> dict:
+    """Unauthenticated metadata the login screen needs before sign-in."""
+    return {
+        "name": "StockFlow",
+        "version": APP_VERSION,
+        "demo_data_enabled": settings.seed_demo_data,
+    }
+
+
 @app.get("/", include_in_schema=False)
 def root() -> dict:
     return {

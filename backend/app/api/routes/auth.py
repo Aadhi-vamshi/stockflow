@@ -2,11 +2,12 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 
 from app.core.deps import CurrentUser, DbSession
 from app.core.errors import AuthError, ConflictError
+from app.core.login_rate_limit_error import LoginRateLimitError
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
 from app.schemas.auth import (
@@ -18,17 +19,33 @@ from app.schemas.auth import (
 )
 from app.schemas.common import Message
 from app.services.audit import record_audit
+from app.services.login_rate_limit import (
+    check_login_allowed,
+    clear_successful_login,
+    get_client_ip,
+    record_failed_login,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
+def login(payload: LoginRequest, db: DbSession, request: Request) -> TokenResponse:
+    client_ip = get_client_ip(request)
+    check_login_allowed(db, payload.email, client_ip)
+
     user = db.scalar(select(User).where(User.email == payload.email.lower().strip()))
-    if user is None or not verify_password(payload.password, user.hashed_password):
+    if (
+        user is None
+        or not verify_password(payload.password, user.hashed_password)
+        or not user.is_active
+    ):
+        retry_after = record_failed_login(db, payload.email, client_ip)
+        if retry_after is not None:
+            raise LoginRateLimitError(retry_after)
         raise AuthError("Incorrect email or password")
-    if not user.is_active:
-        raise AuthError("This account has been deactivated. Contact an administrator.")
+
+    clear_successful_login(db, payload.email, client_ip)
     user.last_login_at = datetime.now(UTC)
     record_audit(db, user, "auth.login", "user", user.id, {"email": user.email})
     db.commit()

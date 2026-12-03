@@ -99,6 +99,10 @@ export async function downloadCsv(path: string, fallbackName: string) {
   const token = getToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(`${API_BASE}${path}`, { headers })
+  if (response.status === 401) {
+    setToken(null)
+    window.dispatchEvent(new CustomEvent('stockflow:unauthorized'))
+  }
   if (!response.ok) throw await parseError(response)
   const blob = await response.blob()
   const disposition = response.headers.get('content-disposition') || ''
@@ -111,5 +115,6 @@ export async function downloadCsv(path: string, fallbackName: string) {
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
-  URL.revokeObjectURL(url)
+  // Give the browser a moment to start the download before releasing the blob.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

@@ -610,18 +610,20 @@ export function OrderDetailPage() {
         }
       />
 
-      <PickOrderModal
-        open={pickOpen}
-        order={data}
-        onClose={() => setPickOpen(false)}
-        onConfirm={(items, complete) =>
-          action.mutate({
-            path: `/fulfillment/orders/${id}/pick`,
-            body: { items, complete },
-          })
-        }
-        loading={action.isPending}
-      />
+      {pickOpen && (
+        <PickOrderModal
+          open
+          order={data}
+          onClose={() => setPickOpen(false)}
+          onConfirm={(items, complete) =>
+            action.mutate({
+              path: `/fulfillment/orders/${id}/pick`,
+              body: { items, complete },
+            })
+          }
+          loading={action.isPending}
+        />
+      )}
 
       <ConfirmDialog
         open={deliverOpen}

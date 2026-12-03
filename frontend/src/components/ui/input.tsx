@@ -2,10 +2,12 @@ import { clsx } from 'clsx'
 import { Search } from 'lucide-react'
 import type {
   InputHTMLAttributes,
+  ReactElement,
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react'
+import { cloneElement, isValidElement, useId } from 'react'
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -70,17 +72,30 @@ export function Field({
   className?: string
   children: ReactNode
 }) {
+  const messageId = `${useId()}-message`
+  const describedBy = error || hint ? messageId : undefined
+  const field = isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        'aria-describedby': describedBy,
+        'aria-invalid': error ? true : undefined,
+      })
+    : children
+
   return (
     <div className={clsx('flex flex-col gap-1.5', className)}>
       <label htmlFor={htmlFor} className="text-xs font-semibold text-slate-700">
         {label}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
-      {children}
+      {field}
       {error ? (
-        <p className="text-xs text-red-600">{error}</p>
+        <p id={messageId} className="text-xs text-red-600">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-xs text-slate-500">{hint}</p>
+        <p id={messageId} className="text-xs text-slate-500">
+          {hint}
+        </p>
       ) : null}
     </div>
   )

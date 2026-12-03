@@ -67,7 +67,7 @@ export function DashboardPage() {
     <div className="space-y-5">
       <PageHeader
         title={`${greeting}, ${firstName}`}
-        description={`${formatDate(new Date().toISOString())} · Here is what is happening across Hyderabad and Bangalore today.`}
+        description={`${formatDate(new Date().toISOString())} · Here is what is happening across your warehouses today.`}
         breadcrumb="Overview"
         actions={
           <>
@@ -80,7 +80,7 @@ export function DashboardPage() {
               Refresh
             </Button>
             <Link to="/orders">
-              <Button icon={<ShoppingCart className="size-3.5" />}>New order</Button>
+              <Button icon={<ShoppingCart className="size-3.5" />}>View orders</Button>
             </Link>
           </>
         }

@@ -7,11 +7,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from app.core.deps import DbSession, require_permission
 from app.core.errors import ValidationFailure
+from app.models.product import Product
 from app.models.user import User
+from app.models.warehouse import InventoryMovement
 from app.schemas.analytics import (
     DashboardResponse,
     FulfillmentPerformance,
@@ -270,9 +272,12 @@ def export_best_sellers(
 
 @router.get("/reports/export/purchase-history.csv")
 def export_purchase_history(
-    db: DbSession, _: ReadReports, supplier_id: int | None = None
+    db: DbSession,
+    _: ReadReports,
+    supplier_id: int | None = None,
+    status: str | None = None,
 ) -> StreamingResponse:
-    rows = analytics.purchase_history(db, supplier_id=supplier_id)
+    rows = analytics.purchase_history(db, supplier_id=supplier_id, status=status)
     return _csv_response(
         f"stockflow-purchase-history-{date.today().isoformat()}.csv",
         [
@@ -303,17 +308,33 @@ def export_purchase_history(
 
 @router.get("/reports/export/movements.csv")
 def export_movements(
-    db: DbSession, _: ReadReports, days: int = Query(30, ge=1, le=365)
+    db: DbSession,
+    _: ReadReports,
+    days: int = Query(30, ge=1, le=365),
+    warehouse_id: int | None = None,
+    movement_type: str | None = None,
+    q: str | None = None,
 ) -> StreamingResponse:
-    from app.models.warehouse import InventoryMovement
-
     cutoff = datetime.now(UTC) - timedelta(days=days)
-    movements = db.scalars(
+    stmt = (
         select(InventoryMovement)
+        .join(Product, Product.id == InventoryMovement.product_id)
         .where(InventoryMovement.created_at >= cutoff)
-        .order_by(InventoryMovement.created_at.desc())
-        .limit(20000)
-    ).all()
+    )
+    if warehouse_id:
+        stmt = stmt.where(InventoryMovement.warehouse_id == warehouse_id)
+    if movement_type:
+        stmt = stmt.where(InventoryMovement.movement_type == movement_type)
+    if q:
+        pattern = f"%{q.lower()}%"
+        stmt = stmt.where(
+            or_(
+                func.lower(Product.name).like(pattern),
+                func.lower(Product.sku).like(pattern),
+                func.lower(func.coalesce(InventoryMovement.reference_number, "")).like(pattern),
+            )
+        )
+    movements = db.scalars(stmt.order_by(InventoryMovement.created_at.desc()).limit(20000)).all()
     return _csv_response(
         f"stockflow-movements-{date.today().isoformat()}.csv",
         [

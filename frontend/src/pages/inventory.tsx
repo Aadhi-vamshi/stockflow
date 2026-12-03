@@ -26,7 +26,7 @@ import {
 import { Field, Input, SearchInput, Select, Textarea } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import { ProgressBar, StockLevelBadge } from '@/components/ui/status-badge'
-import { ApiError, api, downloadCsv } from '@/lib/api'
+import { ApiError, api, downloadCsv, qs } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { formatDateTime, formatNumber, formatRelative, humanize } from '@/lib/format'
 import { useDebouncedValue } from '@/lib/hooks'
@@ -108,6 +108,13 @@ export function InventoryPage() {
 
   const summary = dashboard.data?.summary
 
+  const ledgerExportParams = qs({
+    days: ledgerDays || undefined,
+    movement_type: ledgerType || undefined,
+    warehouse_id: ledgerWarehouse || undefined,
+    q: debouncedLedgerSearch || undefined,
+  })
+
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['inventory'] })
     void queryClient.invalidateQueries({ queryKey: ['movements'] })
@@ -130,7 +137,7 @@ export function InventoryPage() {
                 icon={<Download className="size-3.5" />}
                 onClick={() =>
                   void downloadCsv(
-                    '/reports/export/movements.csv?days=30',
+                    `/reports/export/movements.csv${ledgerExportParams}`,
                     'stockflow-movements.csv',
                   )
                     .then(() => toast.notify('Ledger export started', 'info'))
@@ -748,8 +755,10 @@ function AdjustStockModal({
               id="adjust-type"
               value={type}
               onChange={(event) => {
-                setType(event.target.value)
-                if (event.target.value === 'damage') setDirection('out')
+                const next = event.target.value
+                setType(next)
+                if (next === 'damage') setDirection('out')
+                else if (next !== 'correction') setDirection('in')
               }}
             >
               {MANUAL_TYPES.map((typeOption) => (
@@ -867,14 +876,25 @@ function MinStockModal({
 }) {
   const toast = useToast()
   const [value, setValue] = useState(String(target.min_stock_level))
+  const [error, setError] = useState<string | null>(null)
   const mutation = useMutation({
-    mutationFn: () => api.patch(`/inventory/${target.id}`, { min_stock_level: Number(value || 0) }),
+    mutationFn: () => api.patch(`/inventory/${target.id}`, { min_stock_level: Number(value) }),
     onSuccess: () => {
       toast.notify('Minimum stock updated', 'success', target.product.name)
       onSaved()
     },
-    onError: (error) => toast.notify('Could not update minimum', 'error', errorMessage(error)),
+    onError: (caught) => toast.notify('Could not update minimum', 'error', errorMessage(caught)),
   })
+
+  const submit = () => {
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setError('Enter a whole number of zero or more.')
+      return
+    }
+    setError(null)
+    mutation.mutate()
+  }
 
   return (
     <Modal
@@ -888,7 +908,7 @@ function MinStockModal({
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
             Cancel
           </Button>
-          <Button onClick={() => mutation.mutate()} loading={mutation.isPending}>
+          <Button onClick={submit} loading={mutation.isPending}>
             Save threshold
           </Button>
         </>
@@ -898,6 +918,7 @@ function MinStockModal({
         label="Minimum stock level"
         htmlFor="min-stock"
         hint="Alerts trigger when available stock is at or below this number."
+        error={error ?? undefined}
       >
         <Input
           id="min-stock"

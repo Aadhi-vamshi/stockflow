@@ -24,6 +24,7 @@ dist/
 dist-ssr/
 .vite/
 *.local
+*.tsbuildinfo
 playwright-report/
 test-results/
 blob-report/
@@ -42,3 +43,7 @@ desktop.ini
 logs/
 tmp/
 .tmp/
+
+# --- Local backups ---
+*.dump
+*.backup

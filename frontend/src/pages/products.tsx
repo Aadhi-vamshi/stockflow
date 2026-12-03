@@ -294,7 +294,11 @@ export function ProductsPage() {
                       )}
                     </Td>
                     <Td>
-                      <StockLevelBadge available={product.total_available} minimum={1} />
+                      <StockLevelBadge
+                        available={product.total_available}
+                        minimum={0}
+                        lowStock={product.is_low_stock}
+                      />
                       {product.warehouse_count > 0 && (
                         <span className="mt-0.5 block text-[9.5px] text-slate-400">
                           {product.warehouse_count} warehouse
@@ -640,19 +644,21 @@ function ProductDetailModal({
       footer={
         product ? (
           <>
-            <Button
-              variant="secondary"
-              onClick={() => onArchive(product)}
-              icon={
-                product.is_archived ? (
-                  <RotateCcw className="size-3.5" />
-                ) : (
-                  <Archive className="size-3.5" />
-                )
-              }
-            >
-              {product.is_archived ? 'Restore' : 'Archive'}
-            </Button>
+            {canWrite && (
+              <Button
+                variant="secondary"
+                onClick={() => onArchive(product)}
+                icon={
+                  product.is_archived ? (
+                    <RotateCcw className="size-3.5" />
+                  ) : (
+                    <Archive className="size-3.5" />
+                  )
+                }
+              >
+                {product.is_archived ? 'Restore' : 'Archive'}
+              </Button>
+            )}
             {canWrite && (
               <Button onClick={() => onEdit(product)} icon={<Edit3 className="size-3.5" />}>
                 Edit product

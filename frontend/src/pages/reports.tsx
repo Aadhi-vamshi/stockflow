@@ -691,7 +691,10 @@ function PurchasingTab() {
   const download = async () => {
     setDownloading(true)
     try {
-      await downloadCsv('/reports/export/purchase-history.csv', 'stockflow-purchase-history.csv')
+      await downloadCsv(
+        `/reports/export/purchase-history.csv${qs({ status: status || undefined })}`,
+        'stockflow-purchase-history.csv',
+      )
       toast.notify('Purchase history export downloaded', 'success')
     } catch (error) {
       toast.notify('Export failed', 'error', errorMessage(error))

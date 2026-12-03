@@ -11,7 +11,7 @@ import {
   Truck,
 } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PageHeader, SectionCard, StatCard } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import {
@@ -318,9 +318,13 @@ function CreateOrderModal({
   const warehouses = useWarehouses({ include_inactive: false })
   const products = useProducts({ page_size: 100, status: 'active', sort: 'name' })
   const [customerId, setCustomerId] = useState('')
-  const [warehouseId, setWarehouseId] = useState(
-    warehouses.data?.[0] ? String(warehouses.data[0].id) : '',
-  )
+  const [warehouseId, setWarehouseId] = useState('')
+
+  useEffect(() => {
+    if (!warehouseId && warehouses.data?.length) {
+      setWarehouseId(String(warehouses.data[0].id))
+    }
+  }, [warehouseId, warehouses.data])
   const [taxRate, setTaxRate] = useState('18')
   const [shippingFee, setShippingFee] = useState('0')
   const [notes, setNotes] = useState('')

@@ -1,6 +1,9 @@
 """Authentication and role-based authorization tests."""
 
+from sqlalchemy import select
+
 from app.core.constants import RoleName
+from app.models.login_rate_limit import LoginRateLimit
 from tests.conftest import TEST_PASSWORD
 
 
@@ -137,3 +140,73 @@ def test_admin_can_create_user_and_deactivate(client, admin_headers, base):
         ).status_code
         == 401
     )
+
+
+def test_login_rate_limit_returns_429_after_five_failures(client, base):
+    email = base.users[RoleName.ADMIN.value].email
+
+    for attempt in range(4):
+        response = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": "wrong-password"},
+        )
+        assert response.status_code == 401, f"Attempt {attempt + 1}: {response.text}"
+
+    blocked = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "wrong-password"},
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) > 0
+    assert blocked.json()["code"] == "rate_limited"
+
+
+def test_successful_login_clears_email_ip_bucket_only(client, base, db):
+    email = base.users[RoleName.ADMIN.value].email
+
+    for _ in range(4):
+        response = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": "wrong-password"},
+        )
+        assert response.status_code == 401
+
+    success = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": TEST_PASSWORD},
+    )
+    assert success.status_code == 200
+
+    email_bucket = db.scalar(select(LoginRateLimit).where(LoginRateLimit.bucket_type == "email_ip"))
+    ip_bucket = db.scalar(select(LoginRateLimit).where(LoginRateLimit.bucket_type == "ip"))
+    assert email_bucket is None
+    assert ip_bucket is not None
+    assert ip_bucket.attempts == 4
+
+    retry = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "wrong-password"},
+    )
+    assert retry.status_code == 401
+
+
+def test_unknown_email_uses_generic_login_error(client):
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "missing-user@test.dev", "password": "wrong-password"},
+    )
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthorized"
+
+
+def test_inactive_account_uses_generic_login_error(client, base, db):
+    user = base.users[RoleName.ADMIN.value]
+    user.is_active = False
+    db.commit()
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": user.email, "password": TEST_PASSWORD},
+    )
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthorized"

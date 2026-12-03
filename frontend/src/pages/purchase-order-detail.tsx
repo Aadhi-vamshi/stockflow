@@ -104,7 +104,6 @@ export function PurchaseOrderDetailPage() {
   const data = order.data
   const ordered = data.items.reduce((sum, item) => sum + item.quantity_ordered, 0)
   const received = data.items.reduce((sum, item) => sum + item.quantity_received, 0)
-  const outcome = data.status === 'received' ? 3 : data.status === 'partially_received' ? 3 : 2
   const currentStep = PO_STEPS.indexOf(data.status)
   const isClosed = data.status === 'received' || data.status === 'cancelled'
 
@@ -213,7 +212,7 @@ export function PurchaseOrderDetailPage() {
                       <div className="mx-2 mb-4 h-0.5 flex-1 rounded-full bg-slate-100">
                         <div
                           className={`h-full rounded-full ${
-                            index < outcome && data.status !== 'cancelled'
+                            index < currentStep && data.status !== 'cancelled'
                               ? 'bg-emerald-400'
                               : 'bg-transparent'
                           }`}
@@ -447,15 +446,17 @@ export function PurchaseOrderDetailPage() {
         </div>
       </div>
 
-      <ReceiveModal
-        open={receiveOpen}
-        order={data}
-        loading={action.isPending}
-        onClose={() => setReceiveOpen(false)}
-        onConfirm={(items, notes) =>
-          action.mutate({ path: `/purchase-orders/${id}/receive`, body: { items, notes } })
-        }
-      />
+      {receiveOpen && (
+        <ReceiveModal
+          open
+          order={data}
+          loading={action.isPending}
+          onClose={() => setReceiveOpen(false)}
+          onConfirm={(items, notes) =>
+            action.mutate({ path: `/purchase-orders/${id}/receive`, body: { items, notes } })
+          }
+        />
+      )}
 
       <ConfirmDialog
         open={approveOpen}

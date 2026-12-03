@@ -30,6 +30,14 @@ def test_health_alias_matches_readiness(client):
     assert response.json()["database"] == "up"
 
 
+def test_public_config_is_available_without_auth(client):
+    response = client.get("/api/system/public")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "StockFlow"
+    assert body["demo_data_enabled"] is False
+
+
 def test_request_id_is_echoed_and_generated(client):
     response = client.get("/api/health/live", headers={"X-Request-ID": "trace-123"})
     assert response.headers["X-Request-ID"] == "trace-123"
@@ -60,8 +68,40 @@ def test_production_accepts_unique_long_secret():
         _env_file=None,
         environment="production",
         jwt_secret="a" * 48,
+        database_url="postgresql+psycopg://secure_user:secure_password@db:5432/stockflow",
+        allow_demo_seed=False,
+        seed_demo_data=False,
     )
     assert settings.is_production is True
+
+
+def test_production_rejects_default_database_credentials():
+    with pytest.raises(ValidationError, match="DATABASE_URL"):
+        Settings(_env_file=None, environment="production", jwt_secret="s" * 48)
+
+
+def test_production_rejects_demo_seeding():
+    with pytest.raises(ValidationError, match="Demo seeding"):
+        Settings(
+            _env_file=None,
+            environment="production",
+            jwt_secret="s" * 48,
+            database_url=("postgresql+psycopg://secure_user:secure_password@db:5432/stockflow"),
+            allow_demo_seed=True,
+        )
+
+
+def test_production_accepts_secure_database_and_disabled_seeding():
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        jwt_secret="s" * 48,
+        database_url="postgresql+psycopg://secure_user:secure_password@db:5432/stockflow",
+        allow_demo_seed=False,
+        seed_demo_data=False,
+    )
+    assert settings.is_production is True
+    assert settings.demo_seed_allowed is False
 
 
 def test_database_url_is_normalised_for_sqlalchemy():
