@@ -37,8 +37,14 @@ Run after every deployment:
 
 ```cmd
 curl.exe -s https://stockflow-api-fo80.onrender.com/api/health/ready
+curl.exe -s https://stockflow-api-fo80.onrender.com/api/system/public
 curl.exe -s -o NUL -w "%{http_code}" https://stockflow-frontend-y8oy.onrender.com/
+curl.exe -s -o NUL -w "%{http_code}" https://stockflow-frontend-y8oy.onrender.com/login
 ```
+
+The last check requires the SPA rewrite described in
+[DEPLOYMENT.md](DEPLOYMENT.md#render-spa-rewrite-required); without it, direct
+route visits return `404` even though the root page loads.
 
 Then sign in with an appropriately provisioned account, open the dashboard, and
 confirm the counts match the environment you expect. Render free services may

@@ -95,6 +95,28 @@ the permissions that have been verified for that role.
 Render's free services may spin down when idle, so the first request after a period
 of inactivity can take longer while the service starts.
 
+### Render SPA rewrite (required)
+
+StockFlow uses client-side routing. On the Render static site, add this rewrite
+rule in the service dashboard:
+
+| Action | Source | Destination |
+| --- | --- | --- |
+| Rewrite | `/*` | `/index.html` |
+
+Without it, `/` loads but direct visits or refreshes on `/login`, `/orders` and
+other routes return Render's `404 Not Found`. Render serves an existing file
+before applying a rule, so the catch-all rewrite does not affect `/assets/*`.
+
+Rewrite rules and response headers are dashboard settings on Render static
+sites; this repository cannot configure them. Verify the rewrite after saving:
+
+```cmd
+curl.exe -s -o NUL -w "%{http_code}" https://stockflow-frontend-y8oy.onrender.com/login
+```
+
+The expected result is `200`, not `404`.
+
 ### Render response headers
 
 The nginx security headers apply to the Docker Compose frontend. Render static

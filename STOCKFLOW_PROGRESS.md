@@ -11,11 +11,12 @@ _Last updated: 2026-12-04_
 | Backend tests | **75 passed** locally |
 | Backend lint/format | Ruff clean |
 | Frontend gates | Typecheck, Biome and production build verified |
-| End-to-end tests | Playwright suite present (17 tests) |
+| End-to-end tests | **17 passed** locally and in GitHub Actions |
 | Backup / restore validation | Verified on isolated databases |
 | Docker Compose stack | Verified locally |
 | GitHub publication | `main` published at `Aadhi-vamshi/stockflow` |
-| Hosted deployment | Render frontend + API, Neon PostgreSQL |
+| CI | All three jobs green on the release commit |
+| Hosted deployment | Render frontend + API, Neon PostgreSQL, version 1.1.0 verified |
 
 ## Verified
 
@@ -77,6 +78,21 @@ _Last updated: 2026-12-04_
 Production keeps demo seeding disabled and uses a unique `JWT_SECRET` and
 private Neon credentials.
 
+Verified on 2026-12-04 against the release commit `426083a`:
+
+- `GET /api/system/public` returned `{"version":"1.1.0","demo_data_enabled":false}`.
+- Frontend root, `/api/docs` and `/api/health/ready` returned `200`.
+- The production bundle contains the API origin and the 1.1.0 footer.
+- Login page hides demo accounts and the demo badge, as intended.
+- A bad login returned `401`; CORS preflight returned the exact frontend origin.
+- GitHub Actions run `47272662566` passed backend, frontend and Playwright jobs.
+
+The Render static site still needs the dashboard SPA rewrite (`/*` to
+`/index.html`) and response headers documented in
+[DEPLOYMENT.md](docs/DEPLOYMENT.md#render-spa-rewrite-required). Until the
+rewrite is saved, direct visits or refreshes on `/login`, `/orders` and other
+client routes return `404`, while the root URL works.
+
 ## Known limitations
 
 - Single currency (INR) and integer quantities.
@@ -84,6 +100,10 @@ private Neon credentials.
 - No background jobs, email notifications or carrier webhook ingestion.
 - No multi-tenancy or organisation isolation.
 - No cross-browser matrix, load test or coverage gate.
+- Render static-site rewrites and security headers are dashboard settings and
+  are not stored in the repository; the SPA deep-link rewrite still has to be
+  applied and verified there.
+- Render free instances cold-start slowly after idling.
 
 ## Safety notes
 
