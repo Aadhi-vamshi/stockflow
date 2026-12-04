@@ -42,7 +42,7 @@ The production application is hosted on Render, with PostgreSQL provided by Neon
 
 ### Recruiter access
 
-Public demo credentials are not published. A separate restricted recruiter account should be provisioned before credentials are shared.
+For recruiter access inquiries or a project walkthrough, please contact me through [my GitHub profile](https://github.com/Aadhi-vamshi). Public demo credentials are intentionally not published.
 
 ## Feature tour
 
