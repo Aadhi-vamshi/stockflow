@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 720
 
     cors_origins: str = "http://localhost:5173,http://localhost:4173,http://localhost:3000"
-    trust_railway_proxy_headers: bool = False
+    trust_proxy_headers: bool = False
 
     seed_demo_data: bool = False
     allow_demo_seed: bool = False
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _normalise_database_url(cls, value: str) -> str:
-        # Railway/Heroku style URLs use the postgres:// scheme; SQLAlchemy needs the driver.
+        # Cloud database providers may supply postgres:// URLs; SQLAlchemy needs the driver.
         if value.startswith("postgres://"):
             return value.replace("postgres://", "postgresql+psycopg://", 1)
         if value.startswith("postgresql://"):

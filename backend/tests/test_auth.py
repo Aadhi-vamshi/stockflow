@@ -54,6 +54,8 @@ def test_change_password_flow(client, auth, base):
         json={"current_password": TEST_PASSWORD, "new_password": "NewPass@2026"},
     )
     assert response.status_code == 200
+    # The token issued before the change must stop working immediately.
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
     assert (
         client.post("/api/auth/login", json={"email": email, "password": TEST_PASSWORD}).status_code
         == 401
@@ -61,6 +63,26 @@ def test_change_password_flow(client, auth, base):
     assert (
         client.post(
             "/api/auth/login", json={"email": email, "password": "NewPass@2026"}
+        ).status_code
+        == 200
+    )
+
+
+def test_admin_password_reset_invalidates_existing_tokens(client, auth, admin_headers, base):
+    user = base.users[RoleName.ORDER_MANAGER.value]
+    user_headers = auth(user.email)
+    assert client.get("/api/auth/me", headers=user_headers).status_code == 200
+
+    reset = client.patch(
+        f"/api/users/{user.id}",
+        headers=admin_headers,
+        json={"password": "ResetPass@2026"},
+    )
+    assert reset.status_code == 200
+    assert client.get("/api/auth/me", headers=user_headers).status_code == 401
+    assert (
+        client.post(
+            "/api/auth/login", json={"email": user.email, "password": "ResetPass@2026"}
         ).status_code
         == 200
     )

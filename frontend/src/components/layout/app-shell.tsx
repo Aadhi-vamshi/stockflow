@@ -258,7 +258,7 @@ export function AppShell() {
               Inventory, orders and fulfillment in one place.
             </p>
           </div>
-          <p className="mt-2.5 px-1 text-[9.5px] text-slate-600">StockFlow v1.0.0 · PostgreSQL</p>
+          <p className="mt-2.5 px-1 text-[9.5px] text-slate-600">StockFlow v1.1.0 · PostgreSQL</p>
         </div>
       </aside>
 

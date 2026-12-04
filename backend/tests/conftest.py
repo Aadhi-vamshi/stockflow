@@ -64,6 +64,10 @@ def clean_database():
     tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
     with engine.begin() as connection:
         connection.execute(text(f"TRUNCATE TABLE {tables} RESTART IDENTITY CASCADE"))
+        # TRUNCATE ... RESTART IDENTITY only resets sequences owned by columns.
+        # Document numbering uses standalone sequences, so reset them explicitly.
+        for sequence in SEQUENCE_NAMES.values():
+            connection.execute(text(f"ALTER SEQUENCE {sequence} RESTART WITH 1"))
 
 
 @pytest.fixture

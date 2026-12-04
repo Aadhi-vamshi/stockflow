@@ -24,7 +24,7 @@ test.describe('Authentication', () => {
   test('signs in, restores the session and signs out', async ({ page }) => {
     await loginViaUi(page)
 
-    await page.reload()
+    await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(
       page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }),
     ).toBeVisible()

@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("stockflow.errors")
@@ -108,6 +109,21 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=422,
             content=_body(f"Validation failed: {first}", "validation_error", errors),
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+        # Unique constraints still protect against concurrent creates that both
+        # pass an application-level duplicate check. Surface a conflict instead
+        # of a 500; the request transaction is rolled back by the session
+        # dependency before this handler runs.
+        logger.warning("Integrity error on %s %s: %s", request.method, request.url.path, exc.orig)
+        return JSONResponse(
+            status_code=409,
+            content=_body(
+                "The request conflicts with existing data. Refresh and try again.",
+                "conflict",
+            ),
         )
 
     @app.exception_handler(Exception)

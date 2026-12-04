@@ -2,11 +2,11 @@
 
 ## Service map
 
-| Component | Local | Railway | Health |
+| Component | Local | Production | Health |
 | --- | --- | --- | --- |
-| Frontend (nginx) | `http://localhost:8090` | public domain | `GET /` |
-| Backend (FastAPI) | `http://localhost:8000` | private + optional public domain | `GET /api/health/ready` |
-| PostgreSQL 16 | `localhost:55432` | managed plugin | backend readiness probe |
+| Frontend | `http://localhost:8090` | Render static site (`stockflow-frontend-y8oy.onrender.com`) | `GET /` |
+| Backend (FastAPI) | `http://localhost:8000` | Render Docker service (`stockflow-api-fo80.onrender.com`) | `GET /api/health/ready` |
+| PostgreSQL 16 | `localhost:55432` | Neon managed PostgreSQL | backend readiness probe |
 
 ## Health and readiness
 
@@ -36,12 +36,13 @@ Example:
 Run after every deployment:
 
 ```cmd
-curl.exe -s http://<backend>/api/health/ready
-curl.exe -s -o NUL -w "%%{http_code}" http://<frontend>/
+curl.exe -s https://stockflow-api-fo80.onrender.com/api/health/ready
+curl.exe -s -o NUL -w "%{http_code}" https://stockflow-frontend-y8oy.onrender.com/
 ```
 
-Then sign in, open the dashboard, and confirm the seeded counts match the
-environment you expect.
+Then sign in with an appropriately provisioned account, open the dashboard, and
+confirm the counts match the environment you expect. Render free services may
+take extra time on the first request after idling.
 
 ## Backup and restore validation
 
@@ -64,8 +65,9 @@ Acceptance: counts match the source, `alembic_version` equals the deployed
 revision, and a smoke login succeeds against the restored database. Record the
 dump size, restore duration and verification date.
 
-On Railway, use the PostgreSQL service's backup/snapshot feature and restore to
-a temporary service before promoting it.
+On Neon, use point-in-time restore or create a branch from the production branch
+and validate the restore on that isolated branch before promoting anything. Never
+point a restore test at the live database.
 
 ## Data integrity checks
 
@@ -130,10 +132,10 @@ The ledger is append-only. If stock looks wrong, reconcile from
 
 ## Rollback
 
-Railway keeps previous deployments. Roll back the application first; only roll
-back a migration when the previous release cannot read the new schema, and only
-with a verified backup. Never use `alembic downgrade` on production without a
-tested restore path.
+Render keeps previous deploys. Roll back the application first; only roll back a
+migration when the previous release cannot read the new schema, and only with a
+verified backup. Never use `alembic downgrade` on production without a tested
+restore path.
 
 ## Maintenance window
 
@@ -145,7 +147,8 @@ tested restore path.
 
 ## Capacity notes
 
-The app is a single stateless backend container plus PostgreSQL. Scale the
-backend horizontally if needed; sessions are stateless JWTs. Database connection
-pooling is the first limit to review. Redis, Celery and Kubernetes are
-intentionally not part of this deployment.
+The app is a single stateless backend container plus Neon PostgreSQL. Sessions
+are stateless JWTs, but migrations run at backend boot: run a single instance
+while a migration is applied, then scale out. Database connection pooling and
+Neon connection limits are the first capacity constraints to review. Redis,
+Celery and Kubernetes are intentionally not part of this deployment.

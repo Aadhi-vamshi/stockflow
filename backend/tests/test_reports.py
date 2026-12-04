@@ -2,7 +2,17 @@
 
 from datetime import date, timedelta
 
+from app.api.routes.reports import _csv_cell
 from tests.conftest import create_order
+
+
+def test_csv_cells_neutralise_spreadsheet_formulas():
+    assert _csv_cell('=HYPERLINK("http://evil")') == '\'=HYPERLINK("http://evil")'
+    assert _csv_cell("+SUM(A1)") == "'+SUM(A1)"
+    assert _csv_cell("-42") == "'-42"
+    assert _csv_cell("@cmd") == "'@cmd"
+    assert _csv_cell(42) == 42
+    assert _csv_cell(None) is None
 
 
 def test_dashboard_reflects_live_inventory_and_orders(client, admin_headers, base):

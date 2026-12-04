@@ -251,6 +251,17 @@ def receive_purchase_order(
                 f"only {remaining} remaining"
             )
 
+    warehouse = db.get(Warehouse, po.warehouse_id)
+    if warehouse is None:
+        raise NotFoundError("Warehouse not found")
+    if not warehouse.is_active:
+        raise ConflictError("Warehouse is inactive")
+
+    # Pre-lock every affected inventory row in ascending product order so
+    # concurrent receipts cannot deadlock on differently ordered PO lines.
+    for product_id in sorted({items_by_id[entry.item_id].product_id for entry in payload.items}):
+        inventory_service.get_or_create_inventory(db, product_id, po.warehouse_id, lock=True)
+
     # Validate everything before mutating stock so the receipt is atomic.
     for entry in payload.items:
         item = items_by_id[entry.item_id]

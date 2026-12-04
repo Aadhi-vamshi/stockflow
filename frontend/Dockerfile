@@ -18,7 +18,7 @@ RUN npm run build
 FROM nginx:1.27-alpine
 
 ENV BACKEND_URL=http://backend:8000
-# Railway injects PORT; default to 80 for Docker Compose and local use.
+# The hosting platform may inject PORT; default to 80 for Docker Compose.
 ENV PORT=80
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template

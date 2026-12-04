@@ -1,9 +1,11 @@
 # Deployment
 
-Two supported paths: Docker Compose for a self-contained environment, and
-Railway for the public portfolio deployment.
+StockFlow supports local Docker Compose development and a hosted portfolio deployment
+using Render for the application and Neon for PostgreSQL.
 
-## Docker Compose (recommended for local verification)
+## Docker Compose (local)
+
+From the repository root:
 
 ```cmd
 copy .env.example .env
@@ -13,129 +15,122 @@ docker compose ps
 
 - Frontend: `http://localhost:8090`
 - API: `http://localhost:8000/api/docs`
-- PostgreSQL: `localhost:55432` (host) → `5432` (container)
+- PostgreSQL: `localhost:55432` (host) to `5432` (container)
 
-The backend container runs `alembic upgrade head` before uvicorn. Demo seeding is
-controlled by `SEED_DEMO_DATA` / `ALLOW_DEMO_SEED`; it is idempotent and skips a
-database that already has users.
+The backend runs `alembic upgrade head` before starting the API. Demo seeding is
+controlled by `SEED_DEMO_DATA` and `ALLOW_DEMO_SEED`. Production must keep both
+disabled.
 
-Tear down without deleting data:
+Stop the stack without deleting database data:
 
 ```cmd
 docker compose down
 ```
 
-Deleting the named volume is destructive and requires explicit approval.
+Do not use `docker compose down -v` unless you explicitly intend to delete the
+local database volume.
 
-## Railway
+## Hosted deployment: Render + Neon
 
-Railway runs three services in one project: PostgreSQL, backend, frontend.
+The public portfolio deployment uses two Render services and a Neon PostgreSQL
+database:
 
-### 1. PostgreSQL
+| Component | Provider | Configuration |
+| --- | --- | --- |
+| Frontend | Render | Root `frontend`; build `npm ci && npm run build`; publish `dist` |
+| API | Render | Root `backend`; Dockerfile `./Dockerfile`; health path `/api/health/ready` |
+| PostgreSQL | Neon | PostgreSQL connection URL stored as a private backend environment variable |
 
-Add the **PostgreSQL** plugin. Railway exposes `DATABASE_URL` to services in the
-same project. The backend normalises `postgres://` and `postgresql://` URLs to
-`postgresql+psycopg://` automatically.
+### Backend environment
 
-### 2. Backend service
+Configure these in the Render `stockflow-api` service. Keep secret values private.
 
-- Source: this repository, root directory `backend`.
-- Builder: Dockerfile (`backend/Dockerfile`), configured by
-  `backend/railway.json`.
-- Health check path: `/api/health/ready`.
-- Networking: generate a public domain only if you want direct API access; the
-  frontend proxies through the private network.
-
-Variables:
-
-| Variable | Value |
+| Variable | Production setting |
 | --- | --- |
 | `ENVIRONMENT` | `production` |
-| `DATABASE_URL` | reference to the PostgreSQL service |
-| `JWT_SECRET` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `720` (or shorter) |
+| `DATABASE_URL` | Private Neon connection URL |
+| `JWT_SECRET` | Unique, randomly generated secret of at least 32 characters |
+| `SEED_DEMO_DATA` | `false` |
+| `ALLOW_DEMO_SEED` | `false` |
+| `TRUST_PROXY_HEADERS` | `false` unless the deployment's trusted proxy arrangement has been reviewed |
 | `LOG_LEVEL` | `info` |
 | `LOG_FORMAT` | `json` |
-| `CORS_ORIGINS` | public frontend origin (only needed for split origins) |
-| `TRUST_RAILWAY_PROXY_HEADERS` | `false` by default; set `true` only when backend traffic is restricted to the trusted Railway frontend proxy |
-| `SEED_DEMO_DATA` | `false` (required in production) |
-| `ALLOW_DEMO_SEED` | `false` (required in production) |
+| `CORS_ORIGINS` | Exact public frontend origin |
 
-Use unique, non-default PostgreSQL credentials. Production startup rejects the
-default `stockflow` database username/password and refuses to start if either
-demo-seeding flag is enabled. Keep demo data in a separate, isolated
-non-production environment.
+Do not commit `.env`, database URLs, JWT secrets, or production credentials.
+Do not enable demo seeding on the production database. The application rejects
+unsafe production defaults and demo-seeding configuration.
 
-The container start command is:
+### Frontend environment
 
-```sh
-alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
-```
+Configure the Render frontend service:
 
-Migrations therefore run on every deploy. Review migrations before merging; the
-release checklist in [RELEASE.md](RELEASE.md) covers this.
-
-### 3. Frontend service
-
-- Source: this repository, root directory `frontend`.
-- Builder: Dockerfile (`frontend/Dockerfile`), configured by
-  `frontend/railway.json`.
-- Health check path: `/`.
-
-Variables:
-
-| Variable | Value |
+| Variable | Production setting |
 | --- | --- |
-| `BACKEND_URL` | backend private URL, e.g. `http://stockflow-backend.railway.internal:8000` |
-| `PORT` | injected by Railway; the image defaults to `80` |
+| `VITE_API_URL` | `https://stockflow-api-fo80.onrender.com` |
 
-nginx listens on `${PORT}`, renders `${BACKEND_URL}` at container start, and
-proxies `/api` to the backend, so the browser stays same-origin. Generate a
-public domain for this service.
+The deployed frontend is available at
+`https://stockflow-frontend-y8oy.onrender.com`. The API is available at
+`https://stockflow-api-fo80.onrender.com`.
 
-Keep `TRUST_RAILWAY_PROXY_HEADERS=false` by default. Enable it only when the backend is not publicly exposed and every service that can reach it over Railway private networking is trusted. Railway public-edge requests sanitize `X-Real-IP`, but private-network callers may supply their own headers. When enabled, the backend uses `X-Real-IP` for login rate-limit client identification. Do not assume private networking restricts access to the frontend alone.
+### Deployment verification
 
-### 4. Verify deployment
-
-Demo seeding is disabled in production. Do not run `python -m app.seed` on the
-production backend; the command is intentionally refused by the application.
-Prepare and test portfolio demo data only in a separate, isolated
-non-production environment with its own database and credentials.
-
-Verify production health:
+Check backend readiness:
 
 ```cmd
-curl.exe -s https://<backend-domain>/api/health/ready
-curl.exe -s -o NUL -w "%%{http_code}" https://<frontend-domain>/
+curl.exe -i https://stockflow-api-fo80.onrender.com/api/health/ready
 ```
 
-After health checks pass, verify authentication and the order-to-delivery
-workflow using an appropriately provisioned production account.
+Check that the frontend responds:
+
+```cmd
+curl.exe -I https://stockflow-frontend-y8oy.onrender.com/
+```
+
+Then verify sign-in and the key inventory, purchasing, transfer, and order
+workflows using an appropriately provisioned account. Do not publish administrator
+credentials. If recruiter access is provided, use a separate account with only
+the permissions that have been verified for that role.
+
+Render's free services may spin down when idle, so the first request after a period
+of inactivity can take longer while the service starts.
+
+### Render response headers
+
+The nginx security headers apply to the Docker Compose frontend. Render static
+sites configure response headers in the service dashboard (Render does not read
+`_headers` files). Add at least:
+
+| Header | Value |
+| --- | --- |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://stockflow-api-fo80.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` |
+
+`connect-src` must include the API origin because the Render frontend calls it
+directly. Do not copy the Docker CSP verbatim: its `connect-src 'self'` only
+works because nginx proxies `/api` on the same origin.
 
 ## Environment matrix
 
 | Variable | Development | Test/E2E | Production |
 | --- | --- | --- | --- |
 | `ENVIRONMENT` | `development` | `test` | `production` |
-| `JWT_SECRET` | dev default | fixed test secret | unique, ≥ 32 chars |
-| `SEED_DEMO_DATA` | optional | `false` (script seeds) | `false` (required) |
-| `ALLOW_DEMO_SEED` | optional | `true` | `false` (required) |
+| `JWT_SECRET` | Local development value | Test-only value | Unique secret, at least 32 characters |
+| `SEED_DEMO_DATA` | Optional | `false` | `false` |
+| `ALLOW_DEMO_SEED` | Optional | Test configuration only | `false` |
 | `LOG_FORMAT` | `text` | `text` | `json` |
-| `CORS_ORIGINS` | localhost origins | E2E origins | public frontend |
-| `TRUST_RAILWAY_PROXY_HEADERS` | `false` | `false` | `false` by default; enable only behind trusted frontend proxy |
+| `CORS_ORIGINS` | Local origins | E2E origins | Exact frontend origin |
+| `TRUST_PROXY_HEADERS` | `false` | `false` | `false` unless trusted proxy headers are required |
 
-Production startup **fails fast** if `JWT_SECRET` is the development default or
-shorter than 32 characters, if the database uses the default StockFlow
-credentials, or if either demo-seeding flag is enabled.
+Production startup must use a strong JWT secret, non-default database credentials,
+and disabled demo seeding.
 
 ## CI/CD
 
-`.github/workflows/ci.yml` runs on every push and pull request:
-
-1. Backend lint, format check and Pytest against PostgreSQL 16.
-2. Frontend typecheck, Biome lint and production build.
-3. Playwright E2E against an isolated `stockflow_e2e` database with the API and
-   Vite started by the test runner.
-
-Railway can deploy the `main` branch after CI is green. No secrets belong in the
-repository; configure them in Railway.
+`.github/workflows/ci.yml` runs on pushes and pull requests. It validates backend
+linting and tests, frontend typechecking/linting/build, and the Playwright end-to-end
+suite. Render can deploy changes from `main`; verify CI is green before relying on
+a deployment. Configure deployment secrets in the hosting provider, never in Git.

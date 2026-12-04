@@ -5,7 +5,9 @@
 - Passwords are hashed with **Argon2** via `pwdlib`; plaintext passwords are never
   stored or logged.
 - Sessions are **HS256 JWTs** signed with `JWT_SECRET`. Tokens expire after
-  `ACCESS_TOKEN_EXPIRE_MINUTES` (720 minutes by default).
+  `ACCESS_TOKEN_EXPIRE_MINUTES` (720 minutes by default) and carry a per-user
+  `ver` claim. A password change or administrator reset increments
+  `users.token_version`, so every previously issued token is rejected.
 - Login is audited (`auth.login`) with the user id and email.
 - Production refuses to start with the development JWT secret or a secret shorter
   than 32 characters.
@@ -27,7 +29,8 @@ account. Deactivation is a soft delete (`is_active = false`).
 - React escapes rendered text by default; the app does not use
   `dangerouslySetInnerHTML`.
 - Money is stored as `NUMERIC` and serialised explicitly.
-- CSV exports escape values and set `Content-Disposition`.
+- CSV exports quote values, neutralise spreadsheet formula prefixes (`=`, `+`,
+  `-`, `@`, tab, carriage return) and set `Content-Disposition`.
 
 ## Transport and headers
 
@@ -38,23 +41,35 @@ The API sets:
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `X-Request-ID` for log correlation
 
-nginx adds `nosniff` and a referrer policy to static responses. HTTPS is
-terminated by Railway.
+nginx adds `nosniff`, `X-Frame-Options: DENY`, a referrer policy, a permissions
+policy and a CSP (`frame-ancestors 'none'`, no inline scripts) to the static
+frontend, including hashed assets. HTTPS is terminated by Render.
 
-When `TRUST_RAILWAY_PROXY_HEADERS=true`, the backend trusts `X-Real-IP` for client identification. Keep it `false` by default. Enable it only when the backend is not publicly exposed and every service able to reach it over Railway private networking is trusted. Private-network callers may supply their own headers, so private networking does not guarantee that requests originate from the frontend.
+`TRUST_PROXY_HEADERS` controls whether the backend reads `X-Real-IP` for client
+identification. Keep it `false` in production unless the platform proxy is known
+to overwrite that header with the real client address. The bundled Docker Compose
+nginx overwrites it with `$remote_addr`, so Compose enables the setting. On a
+directly reachable backend, a client-supplied header must never be trusted.
+Because the production backend is public on Render, verify the platform's header
+behaviour before enabling it; otherwise login rate limiting buckets requests by
+the edge address.
 
 ## CORS
 
-Allowed origins come from `CORS_ORIGINS`. In the Docker/Railway topology the
-frontend proxies `/api` on the same origin, so CORS is not needed for normal use.
-`https://*.up.railway.app` is allowed to support preview domains.
+Allowed origins come from `CORS_ORIGINS` and are matched exactly; no wildcard or
+provider-wide regex is enabled. In Docker Compose the frontend proxies `/api` on
+the same origin, so CORS is not involved. In the Render deployment the frontend
+calls the API origin directly, so `CORS_ORIGINS` must contain the exact frontend
+origin.
 
 ## Idempotency and audit
 
 Order creation requires an optional `X-Idempotency-Key`. The unique
 `(user_id, endpoint, key)` row makes duplicate submissions safe and the original
 order is replayed instead of reserving stock twice. Mutating operations write an
-`audit_logs` entry with actor, action, entity and JSON details.
+`audit_logs` entry with actor, action, entity and JSON details. Database unique
+constraints remain the final guard against concurrent duplicate creates; an
+`IntegrityError` is rolled back and returned as `409` instead of a `500`.
 
 ## Known limitations
 
@@ -63,10 +78,10 @@ order is replayed instead of reserving stock twice. Mutating operations write an
 | Rate limiting / brute-force lockout | Implemented for login: 5 failed attempts per normalized email + client IP and 30 per IP within a 15-minute window; a threshold breach triggers a 15-minute temporary block. No permanent account lockout. Identifiers are HMAC-SHA256 hashed; raw emails and IPs are not stored in the rate-limit table. |
 | Password reset by email | Not implemented; administrators reset passwords. |
 | MFA | Not implemented. |
-| Refresh tokens / server-side revocation | Stateless JWTs; rotating `JWT_SECRET` invalidates all sessions. Logout is audit-only. |
+| Refresh tokens / session revocation | Stateless JWTs. Password changes and administrator resets revoke a user's existing tokens through `token_version`; rotating `JWT_SECRET` invalidates every session. Logout is audit-only. |
 | Token storage | JWT is stored in `localStorage`, which is readable by any XSS. A hardened deployment should use httpOnly cookies with CSRF protection. |
-| CSP | Not configured; a strict policy requires auditing inline styles from charts. |
-| Dependency scanning | No automated SCA in CI yet; Dependabot is recommended. |
+| CSP | Configured in nginx for the Docker frontend (inline styles allowed for charts); API responses are JSON with `nosniff`. On Render, response headers are configured in the service dashboard; see [DEPLOYMENT.md](DEPLOYMENT.md). |
+| Dependency scanning | `npm audit` and `pip-audit` are run during release review, but no automated SCA job is configured in CI. |
 | Field-level encryption | Not implemented; rely on database disk encryption. |
 
 ## Reporting
@@ -78,7 +93,8 @@ repository owner. Do not include real customer data in reports.
 
 - [ ] Unique `JWT_SECRET` of at least 32 characters.
 - [ ] `ENVIRONMENT=production`.
-- [ ] Demo seeding disabled unless the deployment is explicitly a demo.
+- [ ] Demo seeding disabled in production (`SEED_DEMO_DATA=false`,
+      `ALLOW_DEMO_SEED=false`).
 - [ ] Database credentials scoped to the application.
 - [ ] HTTPS enforced by the platform.
 - [ ] Backups enabled and a restore validated.

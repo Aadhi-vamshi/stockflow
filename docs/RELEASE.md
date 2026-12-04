@@ -11,7 +11,7 @@ StockFlow follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH
 | Location | Field |
 | --- | --- |
 | `backend/pyproject.toml` | `project.version` |
-| `backend/app/main.py` | `APP_VERSION` |
+| `backend/app/core/version.py` | `APP_VERSION` |
 | `frontend/package.json` | `version` |
 | `frontend/src/components/layout/app-shell.tsx` | sidebar footer label |
 | `CHANGELOG.md` | release section |
@@ -41,11 +41,12 @@ Keep these in sync in the release commit.
    npm run e2e
    ```
 6. Tag the commit: `git tag -a v1.0.0 -m "StockFlow 1.0.0"` and push the tag.
-7. Deploy; migrations run on backend boot.
+7. Deploy on Render; migrations run on backend boot. Confirm the deployed commit
+   is the one that passed CI.
 8. Post-deploy verification:
-   - readiness returns `200`;
-   - login works;
-   - create an order, reserve stock, cancel it, confirm the reservation is released;
+   - `https://stockflow-api-fo80.onrender.com/api/health/ready` returns `200`;
+   - the Render frontend loads and reaches the API;
+   - login works with an appropriately provisioned account;
    - open reports and confirm data is present.
 9. Record the deployed revision and verification result in the release notes.
 
@@ -65,5 +66,5 @@ Keep these in sync in the release commit.
 
 Roll back the application revision first. Only downgrade the schema when the
 previous application version cannot read it, and only with a verified backup.
-Railway keeps previous deployments; use the dashboard to redeploy the last known
-good revision.
+Render keeps previous deploys; use the Render dashboard to redeploy the last
+known good commit. Neon point-in-time restore is the database rollback path.

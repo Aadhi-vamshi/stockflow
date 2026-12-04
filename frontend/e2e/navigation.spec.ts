@@ -34,7 +34,7 @@ test.describe('Application shell and modules', () => {
     ]
 
     for (const module of modules) {
-      await page.goto(module.path)
+      await page.goto(module.path, { waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('heading', { name: module.heading })).toBeVisible()
       await expect(
         page.getByText(/something went wrong|unexpected error|could not be loaded/i),

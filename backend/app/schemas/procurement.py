@@ -104,6 +104,14 @@ class PurchaseOrderUpdate(BaseModel):
     tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
     items: list[PurchaseOrderItemCreate] | None = None
 
+    @model_validator(mode="after")
+    def _no_duplicate_products(self) -> "PurchaseOrderUpdate":
+        if self.items is not None:
+            ids = [item.product_id for item in self.items]
+            if len(ids) != len(set(ids)):
+                raise ValueError("Each product may appear only once per purchase order")
+        return self
+
 
 class PurchaseOrderItemResponse(ORMModel):
     id: int

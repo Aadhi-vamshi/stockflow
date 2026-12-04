@@ -109,6 +109,22 @@ def test_draft_purchase_order_can_be_edited(client, auth, base):
     assert updated.json()["subtotal"] == 704.0
 
 
+def test_purchase_order_update_rejects_duplicate_products(client, auth, base):
+    headers = auth(base.users[RoleName.PROCUREMENT_MANAGER.value].email)
+    po = client.post("/api/purchase-orders", headers=headers, json=_po_payload(base)).json()
+    response = client.patch(
+        f"/api/purchase-orders/{po['id']}",
+        headers=headers,
+        json={
+            "items": [
+                {"product_id": base.product.id, "quantity_ordered": 2, "unit_cost": 90},
+                {"product_id": base.product.id, "quantity_ordered": 3, "unit_cost": 90},
+            ]
+        },
+    )
+    assert response.status_code == 422
+
+
 def test_warehouse_staff_cannot_create_purchase_orders(client, auth, base):
     headers = auth(base.users[RoleName.WAREHOUSE_STAFF.value].email)
     response = client.post("/api/purchase-orders", headers=headers, json=_po_payload(base))

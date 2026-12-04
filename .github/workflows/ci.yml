@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -14,6 +17,7 @@ jobs:
   backend:
     name: Backend · lint & tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -51,6 +55,14 @@ jobs:
         working-directory: backend
         run: ruff format --check .
 
+      - name: Alembic migration check
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://stockflow:stockflow@localhost:55432/stockflow_test
+        run: |
+          alembic upgrade head
+          alembic check
+
       - name: Pytest
         working-directory: backend
         run: pytest -q
@@ -58,6 +70,7 @@ jobs:
   frontend:
     name: Frontend · typecheck, lint & build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -86,6 +99,7 @@ jobs:
   e2e:
     name: End-to-end · Playwright
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16-alpine

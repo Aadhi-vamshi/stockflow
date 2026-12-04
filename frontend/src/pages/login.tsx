@@ -197,7 +197,9 @@ export function LoginPage() {
             Sign in to your workspace
           </h2>
           <p className="mt-1.5 text-[13px] text-slate-500">
-            Use your company credentials or a demo account below.
+            {demoEnabled
+              ? 'Use your company credentials or a demo account below.'
+              : 'Use your company credentials to continue.'}
           </p>
 
           <form onSubmit={submit} className="mt-7 space-y-4">
@@ -224,7 +226,9 @@ export function LoginPage() {
                 <label htmlFor="password" className="field-label">
                   Password
                 </label>
-                <span className="text-[10.5px] text-slate-400">Demo environment</span>
+                {demoEnabled && (
+                  <span className="text-[10.5px] text-slate-400">Demo environment</span>
+                )}
               </div>
               <div className="relative mt-1.5">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -306,7 +310,7 @@ export function LoginPage() {
           )}
 
           <p className="mt-8 text-center text-[10.5px] text-slate-400">
-            StockFlow v1.0 · Fictional demo data for portfolio use
+            StockFlow v1.1.0 · {demoEnabled ? 'Fictional demo data' : 'Inventory & fulfillment'}
           </p>
         </div>
       </div>

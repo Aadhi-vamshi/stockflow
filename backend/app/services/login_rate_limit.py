@@ -24,7 +24,7 @@ IP_LIMIT = 30
 def get_client_ip(request: Request) -> str:
     """Resolve a client IP, trusting X-Real-IP only when explicitly configured."""
     candidates = []
-    if settings.trust_railway_proxy_headers:
+    if settings.trust_proxy_headers:
         candidates.append(request.headers.get("x-real-ip"))
     if request.client is not None:
         candidates.append(request.client.host)

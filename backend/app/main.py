@@ -18,13 +18,12 @@ from starlette.requests import Request
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
+from app.core.version import APP_VERSION
 from app.db.session import SessionLocal
-
-APP_VERSION = "1.0.0"
 
 
 class JsonFormatter(logging.Formatter):
-    """Structured single-line logs for container platforms such as Railway."""
+    """Structured single-line logs for container platforms."""
 
     def format(self, record: logging.LogRecord) -> str:
         payload: dict[str, object] = {
@@ -89,7 +88,6 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
-    allow_origin_regex=r"https://.*\.up\.railway\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

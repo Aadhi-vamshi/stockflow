@@ -33,6 +33,8 @@ def get_current_user(
         raise AuthError("Account no longer exists")
     if not user.is_active:
         raise PermissionDenied("This account has been deactivated")
+    if payload.get("ver", 0) != user.token_version:
+        raise AuthError("Session expired. Please sign in again.")
     return user
 
 

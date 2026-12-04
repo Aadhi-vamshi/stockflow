@@ -28,6 +28,10 @@ from app.services.login_rate_limit import (
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+# Verified for unknown emails so response timing does not reveal whether an
+# address is registered.
+DUMMY_PASSWORD_HASH = hash_password("stockflow-dummy-password")
+
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: DbSession, request: Request) -> TokenResponse:
@@ -35,11 +39,11 @@ def login(payload: LoginRequest, db: DbSession, request: Request) -> TokenRespon
     check_login_allowed(db, payload.email, client_ip)
 
     user = db.scalar(select(User).where(User.email == payload.email.lower().strip()))
-    if (
-        user is None
-        or not verify_password(payload.password, user.hashed_password)
-        or not user.is_active
-    ):
+    password_ok = verify_password(
+        payload.password,
+        user.hashed_password if user is not None else DUMMY_PASSWORD_HASH,
+    )
+    if user is None or not password_ok or not user.is_active:
         retry_after = record_failed_login(db, payload.email, client_ip)
         if retry_after is not None:
             raise LoginRateLimitError(retry_after)
@@ -49,7 +53,7 @@ def login(payload: LoginRequest, db: DbSession, request: Request) -> TokenRespon
     user.last_login_at = datetime.now(UTC)
     record_audit(db, user, "auth.login", "user", user.id, {"email": user.email})
     db.commit()
-    token = create_access_token(str(user.id), {"role": user.role.name})
+    token = create_access_token(str(user.id), {"role": user.role.name, "ver": user.token_version})
     return TokenResponse(access_token=token, user=UserResponse.model_validate(user))
 
 
@@ -74,6 +78,7 @@ def change_password(payload: ChangePasswordRequest, user: CurrentUser, db: DbSes
     if payload.current_password == payload.new_password:
         raise ConflictError("New password must be different from the current password")
     user.hashed_password = hash_password(payload.new_password)
+    user.token_version += 1
     record_audit(db, user, "auth.password_changed", "user", user.id, {})
     db.commit()
     return Message(message="Password updated successfully")

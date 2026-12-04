@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select
 
 from app.core.deps import DbSession, require_permission
 from app.core.errors import ValidationFailure
+from app.core.version import APP_VERSION
 from app.models.product import Product
 from app.models.user import User
 from app.models.warehouse import InventoryMovement
@@ -141,7 +142,7 @@ def system_info(db: DbSession, _: ReadDashboard) -> dict:
 
     return {
         "name": "StockFlow",
-        "version": "1.0.0",
+        "version": APP_VERSION,
         "environment": settings.environment,
         "api_prefix": "/api",
         "database": "PostgreSQL",
@@ -152,11 +153,18 @@ def system_info(db: DbSession, _: ReadDashboard) -> dict:
 
 
 # --- CSV exports -----------------------------------------------------------------
+def _csv_cell(value):
+    """Neutralise spreadsheet formula prefixes in exported text cells."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
 def _csv_response(filename: str, headers: list[str], rows: list[list]) -> StreamingResponse:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(headers)
-    writer.writerows(rows)
+    writer.writerows([[_csv_cell(value) for value in row] for row in rows])
     buffer.seek(0)
     return StreamingResponse(
         iter([buffer.getvalue()]),

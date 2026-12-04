@@ -12,12 +12,14 @@ flowchart LR
     U[Operations user] -->|HTTPS| N[nginx / static SPA]
     N -->|/api same-origin| A[FastAPI app]
     A -->|SQLAlchemy + psycopg| P[(PostgreSQL 16)]
-    A -->|structured logs| L[Railway log drain]
+    A -->|structured logs| L[Platform log stream]
     A -->|OpenAPI| D[/api/docs]
 ```
 
-The browser never talks to PostgreSQL and, in the Docker/Railway topology, never
-needs CORS: nginx proxies `/api` to the backend on the same origin.
+The browser never talks to PostgreSQL. In the Docker Compose topology nginx
+proxies `/api` on the same origin, so CORS is not involved. In the Render
+deployment the frontend is built with `VITE_API_URL` pointing at the API origin,
+so the backend's `CORS_ORIGINS` must contain the exact frontend origin.
 
 ## Backend layers
 
@@ -30,8 +32,9 @@ needs CORS: nginx proxies `/api` to the backend on the same origin.
 | Platform | `app/core` | Settings, JWT/passwords, permissions, typed errors, logging |
 | Jobs | `app/seed.py` | Explicit, guarded demo seeding |
 
-Routes contain no business rules. Services never depend on FastAPI request
-objects, which keeps them directly testable.
+Routes contain no business rules. Domain services receive plain values and stay
+directly testable; the login rate-limit service is the one deliberate exception
+because it resolves the client address from the ASGI request.
 
 ## Key invariants
 
@@ -68,8 +71,8 @@ sequenceDiagram
     UI->>API: POST /orders/{id}/status confirmed
     UI->>API: POST /fulfillment/orders/{id}/pick
     UI->>API: POST /fulfillment/orders/{id}/pack
-    API->>DB: on_hand -= units, reserved -= units, movement
     UI->>API: POST /fulfillment/orders/{id}/ship
+    API->>DB: on_hand -= units, reserved -= units, movement
     UI->>API: POST /fulfillment/orders/{id}/deliver
 ```
 
@@ -126,20 +129,26 @@ origin for split deployments.
 
 ```mermaid
 flowchart TB
-    subgraph Railway
-      F[Frontend service<br/>nginx + static build]
+    subgraph Render
+      F[Frontend service<br/>static build + VITE_API_URL]
       B[Backend service<br/>uvicorn + alembic on boot]
-      DB[(PostgreSQL 16)]
-      F -->|private network /api| B
-      B --> DB
     end
-    Browser --> F
+    subgraph Neon
+      DB[(PostgreSQL 16)]
+    end
+    Browser -->|HTTPS| F
+    Browser -->|HTTPS /api| B
+    B -->|TLS| DB
 ```
 
-- **Frontend**: multi-stage Node build, served by nginx, `/api` reverse-proxied
-  to `BACKEND_URL`.
-- **Backend**: Python 3.12 image; `alembic upgrade head` runs before uvicorn.
-- **Database**: managed PostgreSQL; only the backend connects to it.
+- **Frontend**: Render static site built from `frontend`, calling the API origin
+  configured through `VITE_API_URL`.
+- **Backend**: Render Docker service from `backend`; `alembic upgrade head` runs
+  before uvicorn.
+- **Database**: Neon PostgreSQL; only the backend connects to it with the private
+  `DATABASE_URL`.
+- **Local Docker Compose** remains the same-origin topology: nginx serves the SPA
+  and proxies `/api` to the backend.
 
 ## Trade-offs
 

@@ -102,6 +102,7 @@ def update_user(user_id: int, payload: UserUpdate, db: DbSession, actor: WriteUs
         user.is_active = payload.is_active
     if payload.password:
         user.hashed_password = hash_password(payload.password)
+        user.token_version += 1
     record_audit(db, actor, "user.updated", "user", user.id, {"email": user.email})
     db.commit()
     db.refresh(user)

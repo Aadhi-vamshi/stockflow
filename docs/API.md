@@ -20,7 +20,9 @@ Interactive documentation is served by the running backend:
 | Health | `GET /api/health/live` (process) and `GET /api/health/ready` (database; `503` when down) |
 
 Common status codes: `200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`
-(conflict / invalid transition / insufficient stock), `422` (validation).
+(conflict / invalid transition / insufficient stock), `422` (validation) and
+`429` (`rate_limited`, with a `Retry-After` header in seconds) after repeated
+failed logins.
 
 ## Authentication and users
 
@@ -29,7 +31,7 @@ Common status codes: `200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`
 | POST | `/api/auth/login` | public | `{ email, password }` → token + user |
 | GET | `/api/auth/me` | authenticated | Current user and permissions |
 | PATCH | `/api/auth/profile` | authenticated | `full_name` |
-| POST | `/api/auth/change-password` | authenticated | `current_password`, `new_password` (≥ 8) |
+| POST | `/api/auth/change-password` | authenticated | `current_password`, `new_password` (≥ 8); invalidates existing tokens |
 | POST | `/api/auth/logout` | authenticated | Audit-only; JWTs are stateless |
 | GET | `/api/roles` | `users:read` | Roles and permission lists |
 | GET | `/api/users` | `users:read` | Paginated team |
@@ -42,7 +44,7 @@ Example:
 ```cmd
 curl.exe -s -X POST http://localhost:8000/api/auth/login ^
   -H "Content-Type: application/json" ^
-  -d "{\"email\":\"admin@stockflow.dev\",\"password\":\"Admin@12345\"}"
+  -d "{\"email\":\"you@company.com\",\"password\":\"<password>\"}"
 ```
 
 ## Catalogue and inventory
@@ -178,8 +180,9 @@ Receive payload supports partial receipts:
 | GET | `/api/reports/purchase-history` | `reports:read` |
 | GET | `/api/reports/fulfillment-performance` | `reports:read` |
 | GET | `/api/reports/warehouse-performance` | `reports:read` |
-| GET | `/api/activity` | `settings:read` |
-| GET | `/api/system/info` | `settings:read` |
+| GET | `/api/system/public` | public | Name, version and whether demo data is enabled |
+| GET | `/api/activity` | `dashboard:read` |
+| GET | `/api/system/info` | `dashboard:read` |
 | GET | `/api/reports/export/{inventory-valuation,low-stock,best-sellers,purchase-history,movements}.csv` | `reports:read` |
 
 ## Permissions
@@ -193,6 +196,6 @@ The `admin` role bypasses permission checks. Other seeded roles:
 | Role | Focus |
 | --- | --- |
 | `inventory_manager` | Catalogue, stock, transfers, reports |
-| `warehouse_operator` | Fulfillment, transfers, receiving |
-| `sales` | Customers, orders, dashboard |
-| `procurement` | Suppliers, purchase orders, reports |
+| `warehouse_staff` | Fulfillment, transfers, receiving |
+| `order_manager` | Customers, orders, dashboard |
+| `procurement_manager` | Suppliers, purchase orders, reports |

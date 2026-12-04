@@ -4,8 +4,9 @@ Three layers, all runnable locally and in CI.
 
 ## 1. Backend API tests — Pytest
 
-48 tests cover authentication, RBAC, catalogue, inventory, orders,
-fulfillment, transfers, purchasing, reports and concurrency. The suite runs
+75 tests cover authentication, RBAC, catalogue, inventory, orders,
+fulfillment, transfers, purchasing, reports, rate limiting, system probes and
+concurrency. The suite runs
 against a dedicated PostgreSQL database (`stockflow_test` by default) and builds
 the schema from the SQLAlchemy metadata, so it is independent of the development
 database.
@@ -15,21 +16,23 @@ cd backend
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Latest verified result: **48 passed** (one third-party Starlette/httpx
-deprecation warning).
+Latest verified result: **75 passed** in about 77 seconds (one third-party
+Starlette/httpx deprecation warning).
 
 Coverage highlights:
 
 | File | Focus |
 | --- | --- |
-| `test_auth.py` | Login, bad credentials, profile, password change, RBAC |
+| `test_auth.py` | Login, bad credentials, profile, password change, token revocation, RBAC |
 | `test_catalog.py` | Products, categories, warehouses, archive/restore |
 | `test_inventory.py` | Adjustments, negative stock guards, movement ledger |
 | `test_orders.py` | Creation, reservation, cancellation, idempotency, status machine |
 | `test_fulfillment.py` | Pick/pack/ship/deliver, duplicate pick regression |
 | `test_transfers.py` | Reserve → dispatch → receive, cancel and invalid transitions |
 | `test_purchases.py` | Draft → approve → partial/full receipt |
-| `test_reports.py` | Dashboard and report shapes |
+| `test_reports.py` | Dashboard, report shapes, CSV exports and formula neutralisation |
+| `test_login_rate_limit.py` | Per-email/IP buckets, 429 responses, successful-login reset |
+| `test_system.py` | Liveness/readiness, request ids, security headers, production guards |
 | `test_concurrency.py` | Competing reservations cannot oversell stock |
 
 ## 2. End-to-end tests — Playwright
@@ -45,6 +48,8 @@ Coverage highlights:
 | `fulfillment.spec.ts` | Pick → pack → ship → deliver, stock deducted once |
 | `transfers.spec.ts` | Request → approve → dispatch → receive, invalid dispatch |
 | `purchase-orders.spec.ts` | Create → submit → approve → receive, draft guard |
+
+Latest verified result: **17 passed** in about 1.6 minutes on Chromium.
 
 Run:
 
@@ -91,9 +96,10 @@ npm run build
 
 ## CI
 
-`.github/workflows/ci.yml` runs the backend, frontend and E2E jobs in parallel
-with PostgreSQL 16 service containers. Playwright reports are uploaded on
-failure.
+`.github/workflows/ci.yml` runs the backend, frontend and E2E jobs with
+PostgreSQL 16 service containers. The backend job also applies the Alembic
+migration chain to a fresh database so migration drift is caught. Playwright
+reports are uploaded on failure.
 
 ## Known gaps
 

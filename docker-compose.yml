@@ -34,7 +34,7 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-text}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8090}
       # The bundled nginx overwrites X-Real-IP with the immediate peer address.
-      TRUST_RAILWAY_PROXY_HEADERS: ${TRUST_RAILWAY_PROXY_HEADERS:-true}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-true}
       DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@stockflow.dev}
